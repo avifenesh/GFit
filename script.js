@@ -26,6 +26,26 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-track]').forEach((el) =>
     el.addEventListener('click', () => track('click-' + el.dataset.track)));
   
+  // Phones: the results are a swipe row; the tabs follow the swipe and jump to a trainee.
+  const row = document.querySelector('.stories');
+  const stories = [...row.querySelectorAll('.story')];
+  const tabs = [...document.querySelectorAll('.story-tabs button')];
+  // Distance from a card to the row's starting (right) edge.
+  const offset = (card) => card.getBoundingClientRect().right
+    - (row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight));
+  const syncTabs = () => {
+    // At the far end the last card cannot reach the starting edge, so it wins there.
+    const atEnd = Math.abs(row.scrollLeft) >= row.scrollWidth - row.clientWidth - 2;
+    const gaps = stories.map((s) => Math.abs(offset(s)));
+    const current = atEnd ? stories.length - 1 : gaps.indexOf(Math.min(...gaps));
+    tabs.forEach((t, i) => t.setAttribute('aria-pressed', String(i === current)));
+  };
+  row.addEventListener('scroll', () => requestAnimationFrame(syncTabs), { passive: true });
+  tabs.forEach((tab, i) => tab.addEventListener('click', () => {
+    row.scrollBy({ left: offset(stories[i]), behavior: 'smooth' });
+    track('results-tab-' + (i + 1));
+  }));
+
   // Goal chips fill the goal field.
   const goal = document.getElementById('goal');
   const chips = document.querySelectorAll('.chips button');
@@ -39,6 +59,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
   goal.addEventListener('input', () => chips.forEach((c) => c.setAttribute('aria-pressed', 'false')));
+
+  // WhatsApp button under the form: open the chat with the name and goal already written.
+  const formWa = document.getElementById('formWa');
+  formWa.addEventListener('click', () => {
+    const name = document.getElementById('contactForm').elements.namedItem('name').value.trim();
+    const lines = ['היי גד, אשמח לשמוע על הליווי.'];
+    if (name) lines.push('קוראים לי ' + name + '.');
+    if (goal.value.trim()) lines.push('המטרה שלי: ' + goal.value.trim());
+    formWa.href = 'https://wa.me/972556624880?text=' + encodeURIComponent(lines.join('\n'));
+  });
 
   // Contact form, sent by email through Web3Forms.
   const form = document.getElementById('contactForm');
