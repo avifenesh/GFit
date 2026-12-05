@@ -8,7 +8,7 @@ The site is in Hebrew (right to left). Static HTML, CSS and JavaScript, no build
 
 - `index.html`: the single page, with SEO meta tags and schema.org JSON-LD.
 - `styles.css`, `script.js`: styling and behavior (mobile action bar, scroll reveal, goal chips, contact form, GoatCounter event tracking).
-- `images/`: photos, logo, and client before/after photos and WhatsApp messages (`result-*.jpg`, `msg-*.jpg`).
+- `images/`: the two surface textures (`tex-track.webp`, `tex-rubber.webp`), lane curves (`lanes-bend.svg`), photos, logo, social share image (`og.jpg`), and client before/after photos and WhatsApp messages (`result-*.jpg`, `msg-*.jpg`).
 - `llms.txt`, `robots.txt`, `sitemap.xml`: files for search engines and AI crawlers.
 - `CNAME`: the custom domain, `gfit.energy`.
 

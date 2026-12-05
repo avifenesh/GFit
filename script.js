@@ -2,7 +2,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   const nav = document.getElementById('nav');
   const bar = document.getElementById('bar');
-  const hero = document.querySelector('.hero');
+  const heroActions = document.querySelector('.hero-actions');
   const contact = document.getElementById('contact');
 
   // Nav border once scrolled.
@@ -10,11 +10,11 @@ document.addEventListener('DOMContentLoaded', () => {
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
 
-  // Mobile bar: visible after the hero, hidden while the contact section is on screen.
+  // Mobile bar: visible once the hero buttons are gone, hidden while the contact section is on screen.
   let heroVisible = true;
   let contactVisible = false;
   const syncBar = () => bar.classList.toggle('show', !heroVisible && !contactVisible);
-  new IntersectionObserver(([e]) => { heroVisible = e.isIntersecting; syncBar(); }).observe(hero);
+  new IntersectionObserver(([e]) => { heroVisible = e.isIntersecting; syncBar(); }).observe(heroActions);
   new IntersectionObserver(([e]) => { contactVisible = e.isIntersecting; syncBar(); }).observe(contact);
 
   // Analytics (GoatCounter events).
