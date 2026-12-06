@@ -1,21 +1,7 @@
-// GFit site behavior: nav state, mobile bar, goal chips, contact form, analytics.
+// GFit site behavior: hero video, coaching tabs, before/after carousel,
+// trainee messages, contact form, analytics.
 document.addEventListener('DOMContentLoaded', () => {
-  const nav = document.getElementById('nav');
-  const bar = document.getElementById('bar');
-  const heroActions = document.querySelector('.hero-actions');
-  const contact = document.getElementById('contact');
-
-  // Nav border once scrolled.
-  const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 8);
-  onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
-
-  // Mobile bar: visible once the hero buttons are gone, hidden while the contact section is on screen.
-  let heroVisible = true;
-  let contactVisible = false;
-  const syncBar = () => bar.classList.toggle('show', !heroVisible && !contactVisible);
-  new IntersectionObserver(([e]) => { heroVisible = e.isIntersecting; syncBar(); }).observe(heroActions);
-  new IntersectionObserver(([e]) => { contactVisible = e.isIntersecting; syncBar(); }).observe(contact);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Analytics (GoatCounter events).
   const track = (path, title) => {
@@ -25,53 +11,121 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   document.querySelectorAll('[data-track]').forEach((el) =>
     el.addEventListener('click', () => track('click-' + el.dataset.track)));
-  
-  // Phones: the results are a swipe row; the tabs follow the swipe and jump to a trainee.
-  const row = document.querySelector('.stories');
-  const stories = [...row.querySelectorAll('.story')];
-  const tabs = [...document.querySelectorAll('.story-tabs button')];
-  // Distance from a card to the row's starting (right) edge.
-  const offset = (card) => card.getBoundingClientRect().right
-    - (row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight));
-  const syncTabs = () => {
-    // At the far end the last card cannot reach the starting edge, so it wins there.
-    const atEnd = Math.abs(row.scrollLeft) >= row.scrollWidth - row.clientWidth - 2;
-    const gaps = stories.map((s) => Math.abs(offset(s)));
-    const current = atEnd ? stories.length - 1 : gaps.indexOf(Math.min(...gaps));
-    tabs.forEach((t, i) => t.setAttribute('aria-pressed', String(i === current)));
+
+  // Hero video: the upright clip on phones, the wide one elsewhere. Silent and looping.
+  const video = document.getElementById('heroVideo');
+  const phone = window.matchMedia('(max-width: 760px)');
+  const loadVideo = () => {
+    const kind = phone.matches ? 'tall' : 'wide';
+    if (video.dataset.kind === kind) return;
+    video.dataset.kind = kind;
+    video.poster = video.dataset[kind + 'Poster'];
+    if (reduceMotion) return; // Poster only.
+    video.src = video.dataset[kind];
+    video.muted = true;
+    const playing = video.play();
+    if (playing && playing.catch) playing.catch(() => {});
   };
-  row.addEventListener('scroll', () => requestAnimationFrame(syncTabs), { passive: true });
-  tabs.forEach((tab, i) => tab.addEventListener('click', () => {
-    row.scrollBy({ left: offset(stories[i]), behavior: 'smooth' });
-    track('results-tab-' + (i + 1));
+  loadVideo();
+  phone.addEventListener('change', loadVideo);
+
+  // Coaching types: three tabs, the combined one open first.
+  const tabs = [...document.querySelectorAll('.tab')];
+  const panels = [...document.querySelectorAll('.panel')];
+  const planNames = { combo: 'ליווי משולב', lift: 'כוח בלבד', run: 'ריצה בלבד' };
+  let chosenPlan = '';
+  const showPlan = (plan, chosen) => {
+    tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.plan === plan)));
+    panels.forEach((p) => { p.hidden = p.dataset.plan !== plan; });
+    if (chosen) chosenPlan = plan;
+  };
+  tabs.forEach((tab) => tab.addEventListener('click', () => {
+    showPlan(tab.dataset.plan, true);
+    track('plan-' + tab.dataset.plan);
   }));
+  // Each "who it is for" card opens the coaching type that fits it.
+  document.querySelectorAll('.fit-card').forEach((card) =>
+    card.addEventListener('click', () => showPlan(card.dataset.plan, true)));
 
-  // Goal chips fill the goal field.
-  const goal = document.getElementById('goal');
-  const chips = document.querySelectorAll('.chips button');
-  chips.forEach((chip) => {
-    chip.setAttribute('aria-pressed', 'false');
-    chip.addEventListener('click', () => {
-      const on = chip.getAttribute('aria-pressed') !== 'true';
-      chips.forEach((c) => c.setAttribute('aria-pressed', 'false'));
-      chip.setAttribute('aria-pressed', String(on));
-      goal.value = on ? chip.dataset.goal : '';
-    });
+  // Before and after carousel.
+  const slides = [
+    { img: 'images/ba-shachar.jpg', name: 'שחר', line: '5 ק״מ ב-19:56, 10 ק״מ ב-41:38, 21.1 ק״מ ב-1:36' },
+    { img: 'images/ba-noam.jpg', name: 'נועם', line: 'מ-3 ק״מ לחצי מרתון' },
+    { img: 'images/ba-osher.jpg', name: 'אושר', line: 'עלייה במסת השריר תוך כדי 30-40 ק״מ שבועי' },
+    { img: 'images/ba-dvir.jpg', name: 'דביר', line: 'תהליך חיטוב עם שמירה על מסת השריר' },
+  ];
+  const ba = document.getElementById('ba');
+  const baImg = document.getElementById('baImg');
+  const baName = document.getElementById('baName');
+  const baLine = document.getElementById('baLine');
+  const baCount = document.getElementById('baCount');
+  const baDots = document.getElementById('baDots');
+  const prevImg = document.querySelector('#baPrev img');
+  const nextImg = document.querySelector('#baNext img');
+  let current = 0;
+  const at = (i) => slides[(i + slides.length) % slides.length];
+  const dots = slides.map((s, i) => {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'dot';
+    dot.setAttribute('aria-label', 'תמונה ' + (i + 1) + ': ' + s.name);
+    dot.addEventListener('click', () => show(i));
+    baDots.appendChild(dot);
+    return dot;
   });
-  goal.addEventListener('input', () => chips.forEach((c) => c.setAttribute('aria-pressed', 'false')));
+  let sidesLoaded = false;
+  const loadSides = () => {
+    sidesLoaded = true;
+    prevImg.src = at(current - 1).img;
+    nextImg.src = at(current + 1).img;
+  };
+  function show(i) {
+    current = (i + slides.length) % slides.length;
+    const s = slides[current];
+    baImg.src = s.img;
+    baImg.alt = s.name + ', לפני ואחרי';
+    baName.textContent = s.name;
+    baLine.textContent = s.line;
+    baCount.textContent = (current + 1) + ' / ' + slides.length;
+    dots.forEach((d, k) => d.setAttribute('aria-current', String(k === current)));
+    if (sidesLoaded) loadSides();
+  }
+  show(0);
+  // The side pictures load once the carousel is near the screen.
+  new IntersectionObserver((entries, io) => {
+    if (entries.some((e) => e.isIntersecting)) { loadSides(); io.disconnect(); }
+  }, { rootMargin: '600px' }).observe(ba);
+  document.getElementById('baPrev').addEventListener('click', () => { show(current - 1); track('results-prev'); });
+  document.getElementById('baNext').addEventListener('click', () => { show(current + 1); track('results-next'); });
+  // Swipe on phones. The page reads right to left, so swiping right brings the next one.
+  let startX = null;
+  ba.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+  ba.addEventListener('touchend', (e) => {
+    if (startX === null) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    startX = null;
+    if (Math.abs(dx) > 40) show(current + (dx > 0 ? 1 : -1));
+  }, { passive: true });
 
-  // WhatsApp button under the form: open the chat with the name and goal already written.
+  // Trainee messages: the arrows move the row by about one message.
+  const chats = document.getElementById('chats');
+  const chatStep = () => Math.min(chats.clientWidth * 0.8, 380);
+  const smooth = reduceMotion ? 'auto' : 'smooth';
+  document.getElementById('chatNext').addEventListener('click', () => chats.scrollBy({ left: -chatStep(), behavior: smooth }));
+  document.getElementById('chatPrev').addEventListener('click', () => chats.scrollBy({ left: chatStep(), behavior: smooth }));
+
+  // WhatsApp button by the form: open the chat with the name and chosen coaching type already written.
+  const form = document.getElementById('contactForm');
   const formWa = document.getElementById('formWa');
   formWa.addEventListener('click', () => {
-    const name = document.getElementById('contactForm').elements.namedItem('name').value.trim();
+    const name = form.elements.namedItem('name').value.trim();
     const lines = ['היי גד, אשמח לשמוע על הליווי.'];
     if (name) lines.push('קוראים לי ' + name + '.');
-    if (goal.value.trim()) lines.push('המטרה שלי: ' + goal.value.trim());
+    if (chosenPlan) lines.push('מעניין אותי: ' + planNames[chosenPlan]);
     formWa.href = 'https://wa.me/972556624880?text=' + encodeURIComponent(lines.join('\n'));
   });
 
   // Contact form, sent by email through Web3Forms.
-  const form = document.getElementById('contactForm');
   const status = document.getElementById('formStatus');
   const submit = form.querySelector('button[type="submit"]');
   const label = submit.textContent;
@@ -81,7 +135,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const field = (n) => form.elements.namedItem(n);
     const name = field('name').value.trim();
     const phone = field('phone').value.trim();
-    const goalText = field('goal').value.trim();
 
     field('name').classList.toggle('invalid', !name);
     const phoneOk = phone.replace(/\D/g, '').length >= 9;
@@ -108,12 +161,11 @@ document.addEventListener('DOMContentLoaded', () => {
           from_name: 'GFit Website',
           name,
           phone,
-          goal: goalText || 'לא צוין',
+          goal: chosenPlan ? planNames[chosenPlan] : 'לא צוין',
         }),
       });
       if (!res.ok) throw new Error(String(res.status));
       form.reset();
-      chips.forEach((c) => c.setAttribute('aria-pressed', 'false'));
       status.textContent = 'תודה! קיבלתי, ואחזור אליכם בקרוב.';
       status.classList.add('ok');
       track('form-success');
